@@ -42,6 +42,7 @@
 
 #define MAX_WORKERS  64
 #define MAX_BUFFER   4096
+#define MAX_CLIENT_CMD   (256*1024*1024)  /* cap a single client command; reject rather than grow unbounded */
 
 #define CONF_FILE "/etc/hmmpgmd.conf"
 
@@ -1058,7 +1059,7 @@ clientside_loop(CLIENTSIDE_ARGS *data)
   char               opt_str[MAX_BUFFER];
 
   int                dbx;
-  int                buf_size;
+  size_t             buf_size;
   int                remaining;
   int                amount;
   int                eod;
@@ -1110,6 +1111,11 @@ clientside_loop(CLIENTSIDE_ARGS *data)
 
     /* if the buffer is full, make it larger */
     if (!eod && remaining == 0) {
+      if (buf_size >= MAX_CLIENT_CMD) {
+        p7_syslog(LOG_ERR,"[%s:%d] - %s command exceeds %zu-byte limit; closing connection\n", __FILE__, __LINE__, data->ip_addr, (size_t) MAX_CLIENT_CMD);
+        free(buffer);
+        return 1;
+      }
       if ((buffer = realloc(buffer, buf_size * 2)) == NULL) LOG_FATAL_MSG("realloc", errno);
       ptr = buffer + buf_size;
       remaining = buf_size;
