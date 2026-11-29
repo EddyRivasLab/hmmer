@@ -544,6 +544,49 @@ queries, leading to slower than expected performance as the
 computationally intensive Forward/Backward algorithms shoulder an
 abnormally heavy load.
 
+.TP
+.BI \-\-vitlocal " <n>"
+Repeat the Viterbi filter test on the sequence around each Viterbi
+filter hit, from
+.I <n>
+residues before the hit to
+.I <n>
+residues after it, and drop the hits that fail.
+By default the Viterbi filter takes its bias correction from a whole
+window of the target sequence. With a long query model that window can
+be over 200 kilobases long, and the correction is then close to zero.
+Short low-complexity matches pass the filter, and for each one
+.B nhmmer
+runs the Forward step on a window about as long as the model's maximum
+hit length.
+With this option
+.B nhmmer
+scores the residues around the hit against a null model made from
+those residues (see
+.BR \-\-vitlocal_bg ),
+so fewer of those matches pass.
+The default is 0, which turns the re-test off.
+
+.TP
+.BI \-\-vitlocal_bg " <x>"
+Set the null model of the
+.B \-\-vitlocal
+re-test. Its residue frequencies are
+.I <x>
+times the background frequencies plus (1 \-
+.IR <x> )
+times the frequencies of the residues around the hit.
+A smaller
+.I <x>
+drops more hits, both low-complexity matches and weak true matches.
+With
+.I <x>
+= 1 the null model is the background alone.
+.I <x>
+must be greater than 0 and no more than 1, and the default is 0.6.
+This option has no effect without
+.BR \-\-vitlocal .
+
 
 .SH OPTIONS CONTROLLING EXPERIMENTAL FM-INDEX ACCELERATION
 

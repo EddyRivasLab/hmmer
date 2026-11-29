@@ -214,8 +214,12 @@ p7_pipeline_Create(const ESL_GETOPTS *go, int M_hint, int L_hint, int long_targe
 	  pli->B1     = (go ? esl_opt_GetInteger(go, "--B1") : 100);
 	  pli->B2     = (go ? esl_opt_GetInteger(go, "--B2") : 240);
 	  pli->B3     = (go ? esl_opt_GetInteger(go, "--B3") : 1000);
+	  pli->vitlocal    = (go ? esl_opt_GetInteger(go, "--vitlocal")    : 0);
+	  pli->vitlocal_bg = (go ? esl_opt_GetReal   (go, "--vitlocal_bg") : 0.6);
   } else {
 	  pli->B1 = pli->B2 = pli->B3 = -1;
+	  pli->vitlocal    = 0;
+	  pli->vitlocal_bg = 0.6;
   }
 
 
@@ -1412,6 +1416,131 @@ ERROR:
 }
 
 
+/* vit_local_retest()
+ * Re-tests the hits of the long-target Viterbi filter, each against
+ * the target residues around it, and removes the ones that fail.
+ *
+ * p7_ViterbiFilter_longtarget() compares every hit in an SSV window
+ * to one threshold. The bias part of that threshold is the bias score
+ * of the whole window, scaled by B2/window_len. For a long model the
+ * SSV windows can merge until one window covers most of a sequence
+ * block, and the scaled bias is then close to zero. A short
+ * low-complexity match passes on its raw score, and Forward then
+ * runs on a window of about MAXL residues for each one.
+ *
+ * This function repeats the F2 test on a region of the target that is
+ * local to the hits, against a null model made for that region. The
+ * hits are in order of target position. A group is a run of hits that
+ * lie within W/2 residues of the group's first hit, where W is
+ * <pli->vitlocal>. The group's region runs from W residues before its
+ * first hit to W residues after its last, cut off at the ends of the
+ * window.
+ *
+ * The region's null model emits residue x with probability
+ *     f'[x] = b * f[x] + (1-b) * c[x]
+ * where f is the background, c is the frequency of x among the
+ * canonical residues of the region, and b is <pli->vitlocal_bg>. The
+ * function recomputes the match emission scores as log odds against
+ * f' and scores the region with the standard p7_ViterbiFilter(). A
+ * group stays in the list if that score has P <= F2, or if the filter
+ * overflows. P comes from the model's Viterbi Gumbel parameters. They
+ * were fitted with f as the null, so P is approximate here. The
+ * function does not use the filter HMM of the bias filter.
+ * reparameterize_model() in p7_domaindef.c builds the null for an
+ * envelope from the same formula, with b = 0.25 for an envelope of
+ * 100 residues or more.
+ *
+ * The function recomputes the scores in a copy of <om>, so <om> is
+ * unchanged.
+ *
+ * Groups are at least W/2 residues apart and a region is at most
+ * 2.5W+1 residues long, so the re-test scores no residue more than 6
+ * times.
+ *
+ * Args:      pli            - the main pipeline object
+ *            om             - optimized profile (query)
+ *            bg             - background model; its length model is changed
+ *            subseq         - digital sequence of the SSV window, 1..window_len
+ *            window_len     - length of the SSV window
+ *            fwd_emissions  - emission probabilities of <om>, from
+ *                             p7_oprofile_GetFwdEmissionArray()
+ *            vit_windowlist - hits from p7_ViterbiFilter_longtarget(); on return,
+ *                             holds only the hits that passed
+ *
+ * Returns:   <eslOK> on success.
+ *
+ * Throws:    <eslEMEM> if <om> can't be copied.
+ *            <eslEINVAL> if p7_ViterbiFilter() rejects the profile or DP matrix.
+ */
+static int
+vit_local_retest(P7_PIPELINE *pli, P7_OPROFILE *om, P7_BG *bg, const ESL_DSQ *subseq, int window_len,
+                 float *fwd_emissions, P7_HMM_WINDOWLIST *vit_windowlist)
+{
+  P7_HMM_WINDOW *win  = vit_windowlist->windows;
+  P7_OPROFILE   *om2  = NULL;                /* copy of <om> that gets each region's emission scores  */
+  int            K    = om->abc->K;
+  int            W    = pli->vitlocal;
+  float          b    = pli->vitlocal_bg;
+  int            step = ESL_MAX(1, W/2);
+  int            keep = 0;
+  float          f0[p7_MAXABET];             /* bg->f, saved while bg->f holds a region's null        */
+  float          c[p7_MAXABET];              /* counts of the canonical residues in a region          */
+  float          sc_arr[8 * p7_MAXCODE];     /* work space of p7_oprofile_UpdateVitEmissionScores()   */
+  float          tot;
+  int            w, w2, x;
+  int64_t        a, e, i;
+  int            len;
+  float          nullsc, vitsc;
+  double         P;
+  int            pass;
+  int            status;
+
+  if ((om2 = p7_oprofile_Copy(om)) == NULL) return eslEMEM;
+  esl_vec_FCopy(bg->f, K, f0);
+
+  for (w = 0; w < vit_windowlist->count; w = w2)
+    {
+      for (w2 = w+1; w2 < vit_windowlist->count && win[w2].n - win[w].n <= step; w2++) ;
+
+      a   = ESL_MAX(1,          (int64_t) win[w].n    - W);
+      e   = ESL_MIN(window_len, (int64_t) win[w2-1].n + W);
+      len = e - a + 1;
+
+      esl_vec_FSet(c, K, 0.);
+      for (i = a; i <= e; i++)
+        if (esl_abc_XIsCanonical(om->abc, subseq[i])) c[subseq[i]] += 1.;
+      tot = esl_vec_FSum(c, K);
+      if (tot > 0.)
+        for (x = 0; x < K; x++) bg->f[x] = b * f0[x] + (1.-b) * c[x] / tot;
+
+      p7_oprofile_UpdateVitEmissionScores(om2, bg, fwd_emissions, sc_arr);
+      esl_vec_FCopy(f0, K, bg->f);
+
+      p7_bg_SetLength(bg, len);
+      p7_bg_NullOne  (bg, subseq + a - 1, len, &nullsc);
+      p7_oprofile_ReconfigRestLength(om2, len);
+
+      status = p7_ViterbiFilter(subseq + a - 1, len, om2, pli->oxf, &vitsc);
+      if      (status == eslERANGE) pass = TRUE;
+      else if (status != eslOK)     goto ERROR;
+      else {
+        P    = esl_gumbel_surv( (vitsc - nullsc) / eslCONST_LOG2, om->evparam[p7_VMU], om->evparam[p7_VLAMBDA]);
+        pass = (P <= pli->F2);
+      }
+
+      if (pass) for ( ; w < w2; w++) win[keep++] = win[w];
+    }
+  vit_windowlist->count = keep;
+
+  p7_oprofile_Destroy(om2);
+  return eslOK;
+
+ ERROR:
+  p7_oprofile_Destroy(om2);
+  return status;
+}
+
+
 /* Function:  p7_pli_postSSV_LongTarget()
  * Synopsis:  the part of the LongTarget P7 search Pipeline downstream
  *            of the SSV filter
@@ -1478,6 +1607,7 @@ p7_pli_postSSV_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_BG *bg, P7_TOPHI
   int overlap;
   uint64_t new_n;
   uint32_t new_len;
+  int status;
 
   int   loc_window_len;  //used to re-parameterize to shorter target windows
 
@@ -1521,6 +1651,9 @@ p7_pli_postSSV_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_BG *bg, P7_TOPHI
 
   //use window_len instead of loc_window_len, because length parameterization is done, just need to loop over subseq
   p7_ViterbiFilter_longtarget(subseq, window_len, om, pli->oxf, filtersc, pli->F2, vit_windowlist);
+
+  if (pli->vitlocal > 0 && pli->do_biasfilter && vit_windowlist->count > 0)
+    if ((status = vit_local_retest(pli, om, bg, subseq, window_len, pli_tmp->fwd_emissions_arr, vit_windowlist)) != eslOK) return status;
 
   p7_pli_ExtendAndMergeWindows (om, data, vit_windowlist, 0.5);
 
