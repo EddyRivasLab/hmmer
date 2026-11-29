@@ -1014,8 +1014,8 @@ process_ServerCmd(char *ptr, CLIENTSIDE_ARGS *data)
   s = strsep(&ptr, " \t");
   if (strcmp(s, "shutdown") == 0) 
     {
-      if ((cmd = malloc(sizeof(HMMD_HEADER))) == NULL) LOG_FATAL_MSG("malloc", errno);
-      memset(cmd, 0, sizeof(HMMD_HEADER)); /* avoid uninit bytes & valgrind bitching. Remove, if we ever serialize structs correctly. */
+      if ((cmd = malloc(sizeof(HMMD_COMMAND))) == NULL) LOG_FATAL_MSG("malloc", errno);
+      memset(cmd, 0, sizeof(HMMD_COMMAND)); /* avoid uninit bytes & valgrind bitching. Remove, if we ever serialize structs correctly. */
       cmd->hdr.length  = 0;
       cmd->hdr.command = HMMD_CMD_SHUTDOWN;
     } 
