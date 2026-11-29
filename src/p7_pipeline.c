@@ -1502,8 +1502,8 @@ vit_local_retest(P7_PIPELINE *pli, P7_OPROFILE *om, P7_BG *bg, const ESL_DSQ *su
     {
       for (w2 = w+1; w2 < vit_windowlist->count && win[w2].n - win[w].n <= step; w2++) ;
 
-      a   = ESL_MAX(1,          (int64_t) win[w].n    - W);
-      e   = ESL_MIN(window_len, (int64_t) win[w2-1].n + W);
+      a   = ESL_MAX(1,          win[w].n    - W);
+      e   = ESL_MIN(window_len, win[w2-1].n + W);
       len = e - a + 1;
 
       esl_vec_FSet(c, K, 0.);

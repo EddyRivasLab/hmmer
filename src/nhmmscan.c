@@ -74,8 +74,8 @@ static ESL_OPTIONS options[] = {
   { "--F2",         eslARG_REAL,  "3e-3", NULL, NULL,    NULL,  NULL, "--max",          "Vit threshold: promote hits w/ P <= F2",                        7 },
   { "--F3",         eslARG_REAL,  "3e-5", NULL, NULL,    NULL,  NULL, "--max",          "Fwd threshold: promote hits w/ P <= F3",                        7 },
   { "--nobias",     eslARG_NONE,    NULL, NULL, NULL,    NULL,  NULL, "--max",          "turn off composition bias filter",                              7 },
-  { "--vitlocal",   eslARG_INT,          "0",      NULL, "n>=0",  NULL,  NULL, "--max,--nobias", "re-test Vit hits, <n> residues each side, local null", 7 },
-  { "--vitlocal_bg",eslARG_REAL,       "0.6",      NULL, "0<x<=1",NULL,  NULL, "--max,--nobias", "share of background in the --vitlocal null", 7 },
+  { "--vitlocal",   eslARG_INT,      "0", NULL, "n>=0",  NULL,  NULL, "--max,--nobias", "re-test Vit hits, <n> residues each side, local null",          7 },
+  { "--vitlocal_bg",eslARG_REAL,   "0.6", NULL, "0<x<=1",NULL,  NULL, "--max,--nobias", "share of background in the --vitlocal null",                    7 },
 
   /* Other options */
   { "--qformat",    eslARG_STRING,  NULL, NULL, NULL,    NULL,  NULL,  NULL,             "assert input <seqfile> is in format <s>",                      12 },

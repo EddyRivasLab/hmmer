@@ -102,8 +102,8 @@ static ESL_OPTIONS options[] = {
   { "--F2",         eslARG_REAL,       "3e-3",      NULL, NULL,    NULL,  NULL, "--max",          "Stage 2 (Vit) threshold: promote hits w/ P <= F2",        6 },
   { "--F3",         eslARG_REAL,       "3e-5",      NULL, NULL,    NULL,  NULL, "--max",          "Stage 3 (Fwd) threshold: promote hits w/ P <= F3",        6 },
   { "--nobias",     eslARG_NONE,         NULL,      NULL, NULL,    NULL,  NULL, "--max",          "turn off composition bias filter",                        6 },
-  { "--vitlocal",   eslARG_INT,          "0",      NULL, "n>=0",  NULL,  NULL, "--max,--nobias", "re-test Vit hits, <n> residues each side, local null", 6 },
-  { "--vitlocal_bg",eslARG_REAL,       "0.6",      NULL, "0<x<=1",NULL,  NULL, "--max,--nobias", "share of background in the --vitlocal null", 6 },
+  { "--vitlocal",   eslARG_INT,           "0",      NULL, "n>=0",  NULL,  NULL, "--max,--nobias", "re-test Vit hits, <n> residues each side, local null",    6 },
+  { "--vitlocal_bg",eslARG_REAL,        "0.6",      NULL, "0<x<=1",NULL,  NULL, "--max,--nobias", "share of background in the --vitlocal null",              6 },
 
 #ifdef p7ENABLE_FMINDEX
   /* Experimental FM-index implementation, and control of FM pruning/extension */
