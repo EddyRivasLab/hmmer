@@ -52,6 +52,41 @@ worker nodes attempt to connect to the master node or if a search is started whe
 .BI num_shards 
 workers are connected to the master.
 
+
+.SH SECURITY
+
+.PP 
+.B hmmpgmd_shard
+is designed to work in an internal network. Only use it on a network you trust, and use a firewall so that only your own
+client machines and worker nodes can reach the server's ports. Don't make
+the daemon reachable from the internet. If users outside your network
+need to search, put a front end such as a web server between them and
+the daemon, as the EBI HMMER web service does.
+
+.PP
+.B hmmpgmd_shard
+has no authentication and no encryption. The master listens for
+clients (port 51371 by default; see
+.BR \-\-cport )
+and for workers (port 51372 by default; see
+.BR \-\-wport )
+on all of the machine's network interfaces, and it accepts every
+connection.
+
+.PP
+Anyone who can connect to the client port can submit searches, can
+shut the daemon down with the
+.B !shutdown
+command, and can make the master use a lot of memory by sending very
+large commands (up to 256 MiB on each connection, with any number of
+connections at once).
+Anyone who can connect to the worker port can join as a worker,
+which lets them see the queries that the master sends out and
+return false results.
+
+ 
+
+
 .SH OPTIONS
 
 .TP
