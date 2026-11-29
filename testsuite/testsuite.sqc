@@ -322,6 +322,8 @@
 1 exercise  nhmmer/--F2          @src/nhmmer@  --F2 0.002                 !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmer/--F3          @src/nhmmer@  --F3 0.0002                !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmer/--nobias      @src/nhmmer@  --nobias                   !tutorial/MADE1.hmm! %RNDDB%
+1 exercise  nhmmer/--vitlocal    @src/nhmmer@  --vitlocal 300             !tutorial/MADE1.hmm! !tutorial/dna_target.fa!
+1 exercise  nhmmer/--vitlocal_bg   @src/nhmmer@  --vitlocal 300 --vitlocal_bg 0.5             !tutorial/MADE1.hmm! !tutorial/dna_target.fa!
 1 exercise  nhmmer/--nonull2     @src/nhmmer@  --nonull2                  !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmer/-Z            @src/nhmmer@  -Z 45000000                !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmer/--seed        @src/nhmmer@  --seed 42                  !tutorial/MADE1.hmm! %RNDDB%
@@ -348,6 +350,8 @@
 1 exercise  nhmmscan/--F2          @src/nhmmscan@  --F2 0.002                   !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmscan/--F3          @src/nhmmscan@  --F3 0.0002                  !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmscan/--nobias      @src/nhmmscan@  --nobias                     !tutorial/MADE1.hmm! %RNDDB%
+1 exercise  nhmmscan/--vitlocal    @src/nhmmscan@  --vitlocal 300               !tutorial/MADE1.hmm! !tutorial/dna_target.fa!
+1 exercise  nhmmscan/--vitlocal_bg   @src/nhmmscan@  --vitlocal 300 --vitlocal_bg 0.5               !tutorial/MADE1.hmm! !tutorial/dna_target.fa!
 1 exercise  nhmmscan/--nonull2     @src/nhmmscan@  --nonull2                    !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmscan/-Z            @src/nhmmscan@  -Z 45000000                  !tutorial/MADE1.hmm! %RNDDB%
 1 exercise  nhmmscan/--seed        @src/nhmmscan@  --seed 42                    !tutorial/MADE1.hmm! %RNDDB%

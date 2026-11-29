@@ -102,6 +102,8 @@ static ESL_OPTIONS options[] = {
   { "--F2",         eslARG_REAL,       "3e-3",      NULL, NULL,    NULL,  NULL, "--max",          "Stage 2 (Vit) threshold: promote hits w/ P <= F2",        6 },
   { "--F3",         eslARG_REAL,       "3e-5",      NULL, NULL,    NULL,  NULL, "--max",          "Stage 3 (Fwd) threshold: promote hits w/ P <= F3",        6 },
   { "--nobias",     eslARG_NONE,         NULL,      NULL, NULL,    NULL,  NULL, "--max",          "turn off composition bias filter",                        6 },
+  { "--vitlocal",   eslARG_INT,          "0",      NULL, "n>=0",  NULL,  NULL, "--max,--nobias", "re-test Vit hits, <n> residues each side, local null", 6 },
+  { "--vitlocal_bg",eslARG_REAL,       "0.6",      NULL, "0<x<=1",NULL,  NULL, "--max,--nobias", "share of background in the --vitlocal null", 6 },
 
 #ifdef p7ENABLE_FMINDEX
   /* Experimental FM-index implementation, and control of FM pruning/extension */
@@ -688,6 +690,8 @@ output_header(FILE *ofp, const ESL_GETOPTS *go, struct cfg_s *cfg)
   if (esl_opt_IsUsed(go, "--F2"))            esl_fprintf(ofp, "# Vit filter P threshold:       <= %g\n",             esl_opt_GetReal(go, "--F2"));
   if (esl_opt_IsUsed(go, "--F3"))            esl_fprintf(ofp, "# Fwd filter P threshold:       <= %g\n",             esl_opt_GetReal(go, "--F3"));
   if (esl_opt_IsUsed(go, "--nobias"))        esl_fprintf(ofp, "# biased composition HMM filter:   off\n");
+  if (esl_opt_IsUsed(go, "--vitlocal"))      esl_fprintf(ofp, "# Vit hit local re-test:           %d residues each side\n", esl_opt_GetInteger(go, "--vitlocal"));
+  if (esl_opt_IsUsed(go, "--vitlocal_bg"))   esl_fprintf(ofp, "# Vit re-test null, bg share:      %g\n",                    esl_opt_GetReal(go, "--vitlocal_bg"));
 
 #ifdef p7ENABLE_FMINDEX
   if (esl_opt_IsUsed(go, "--seed_max_depth"))     esl_fprintf(ofp, "# FM seed length:                  %d\n", esl_opt_GetInteger(go, "--seed_max_depth"));

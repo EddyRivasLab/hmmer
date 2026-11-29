@@ -1223,6 +1223,8 @@ typedef struct p7_pipeline_s {
   int     B1;               /* window length for biased-composition modifier - MSV*/
   int     B2;               /* window length for biased-composition modifier - Viterbi*/
   int     B3;               /* window length for biased-composition modifier - Forward*/
+  int     vitlocal;         /* residues to each side of a Viterbi hit in its local re-test; 0 = no re-test */
+  float   vitlocal_bg;      /* share of the background in the null model of that re-test, 0 < b <= 1      */
   int     do_biasfilter;	/* TRUE to use biased comp HMM filter       */
   int     do_null2;		/* TRUE to use null2 score corrections      */
 
