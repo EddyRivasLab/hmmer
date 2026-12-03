@@ -418,8 +418,8 @@ p7_domaindef_ByPosteriorHeuristics(const ESL_SQ *sq, const ESL_SQ *ntsq, P7_OPRO
     else if (ddef->mocc[j] - (ddef->etot[j] - ddef->etot[j-1])  <  ddef->rt2)
     {
         /* We have a region i..j to evaluate. */
-        p7_omx_GrowTo(fwd, om->M, j-i+1, j-i+1);
-        p7_omx_GrowTo(bck, om->M, j-i+1, j-i+1);
+        if ((status = p7_omx_GrowTo(fwd, om->M, j-i+1, j-i+1)) != eslOK) goto ERROR;
+        if ((status = p7_omx_GrowTo(bck, om->M, j-i+1, j-i+1)) != eslOK) goto ERROR;
         ddef->nregions++;
         if (is_multidomain_region(ddef, i, j))
         {
@@ -490,6 +490,11 @@ p7_domaindef_ByPosteriorHeuristics(const ESL_SQ *sq, const ESL_SQ *ntsq, P7_OPRO
   if (p7_IsMulti(save_mode)) p7_oprofile_ReconfigMultihit(om, saveL); 
   else                       p7_oprofile_ReconfigUnihit  (om, saveL); 
   return eslOK;
+
+ ERROR:
+  if (p7_IsMulti(save_mode)) p7_oprofile_ReconfigMultihit(om, saveL);
+  else                       p7_oprofile_ReconfigUnihit  (om, saveL);
+  return status;
 }
 
 

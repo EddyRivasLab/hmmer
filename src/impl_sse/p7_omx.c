@@ -212,6 +212,7 @@ p7_omx_GrowTo(P7_OMX *ox, int allocM, int allocL, int allocXL)
   return eslOK;
 
  ERROR:
+  ox->validR = 0;   /* <dp_mem> may have moved: make the next call reset the row pointers */
   return status;
 }  
 
