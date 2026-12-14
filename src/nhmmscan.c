@@ -17,7 +17,7 @@
 #include <unistd.h>
 #include "esl_threads.h"
 #include "esl_workqueue.h"
-#endif /*HMMER_THREADS*/
+#endif // HMMER_THREADS
 
 #include "hmmer.h"
 #include "esl_vectorops.h"
@@ -26,14 +26,14 @@
 typedef struct {
 #ifdef HMMER_THREADS
   ESL_WORK_QUEUE   *queue;
-#endif /*HMMER_THREADS*/
+#endif // HMMER_THREADS
   ESL_SQ           *qsq;
-  P7_BG            *bg;	         /* null/background model                              */
-  P7_BG            *bg_default;  /* The default null/bg model. This should only be set (non-NULL) if bg has been overriden by --bgfile */
-  P7_PIPELINE      *pli;         /* work pipeline                           */
-  P7_TOPHITS       *th;          /* top hit results                         */
+  P7_BG            *bg;            // null/background model
+  P7_BG            *bg_default;    // The default null/bg model. This should only be set (non-NULL) if bg has been overriden by --bgfile
+  P7_PIPELINE      *pli;           // work pipeline
+  P7_TOPHITS       *th;            // top hit results
   float            *scores;
-  float            *fwd_emissions; /* to hold residue emission probabilities in serial order (gathered from the optimized striped <om> with p7_oprofile_GetFwdEmissionArray() ). */
+  float            *fwd_emissions; // to hold residue emission probabilities in serial order (gathered from the optimized striped <om> with p7_oprofile_GetFwdEmissionArray() )
 } WORKER_INFO;
 
 #define REPOPTS     "-E,-T,--cut_ga,--cut_nc,--cut_tc"
@@ -111,18 +111,19 @@ static ESL_OPTIONS options[] = {
 };
 
 
-/* struct cfg_s : "Global" application configuration shared by all threads/processes
+/* struct cfg_s : "Global" config shared by all threads/processes
  * 
- * This structure is passed to routines within main.c, as a means of semi-encapsulation
- * of shared data amongst different parallel processes (threads or MPI processes).
+ * This structure is passed to routines within main.c, as a means of
+ * semi-encapsulation of shared data amongst different parallel
+ * processes (threads or MPI processes).
  */
 struct cfg_s {
-  char            *seqfile;           /* query sequence file                             */
-  char            *hmmfile;           /* database HMM file                               */
+  char            *seqfile;     // query sequence file
+  char            *hmmfile;     // database HMM file
 
-  int              do_mpi;            /* TRUE if we're doing MPI parallelization         */
-  int              nproc;             /* how many MPI processes, total                   */
-  int              my_rank;           /* who am I, in 0..nproc-1                         */
+  int              do_mpi;      // TRUE if we're doing MPI parallelization
+  int              nproc;       // how many MPI processes, total
+  int              my_rank;     // who am I, in 0..nproc-1
 };
 
 static char usage[]  = "[-options] <hmmdb> <seqfile>";
@@ -134,14 +135,14 @@ static int  serial_loop  (WORKER_INFO *info, P7_HMMFILE *hfp);
 #define BLOCK_SIZE 1
 static int  thread_loop(ESL_THREADS *obj, ESL_WORK_QUEUE *queue, P7_HMMFILE *hfp);
 static void pipeline_thread(void *arg);
-#endif /*HMMER_THREADS*/
+#endif // HMMER_THREADS
 
 
 /* process_commandline()
  * 
- * Processes the commandline, filling in fields in <cfg> and creating and returning
- * an <ESL_GETOPTS> options structure. The help page (hmmsearch -h) is formatted
- * here.
+ * Processes the commandline, filling in fields in <cfg> and creating
+ * and returning an <ESL_GETOPTS> options structure. The help page
+ * (nhmmscan -h) is formatted here.
  */
 static int
 process_commandline(int argc, char **argv, ESL_GETOPTS **ret_go, char **ret_hmmfile, char **ret_seqfile)
@@ -160,7 +161,7 @@ process_commandline(int argc, char **argv, ESL_GETOPTS **ret_go, char **ret_hmmf
       p7_banner(stdout, argv[0], banner);
       esl_usage(stdout, argv[0], usage);
       if (puts("\nBasic options:")                                           < 0) ESL_XEXCEPTION_SYS(eslEWRITE, "write failed");
-      esl_opt_DisplayHelp(stdout, go, 1, 2, 80); /* 1= group; 2 = indentation; 80=textwidth*/
+      esl_opt_DisplayHelp(stdout, go, 1, 2, 80); // 1= group; 2 = indentation; 80=textwidth
 
       if (puts("\nOptions controlling output:")                              < 0) ESL_XEXCEPTION_SYS(eslEWRITE, "write failed");
       esl_opt_DisplayHelp(stdout, go, 2, 2, 80); 
@@ -196,7 +197,7 @@ process_commandline(int argc, char **argv, ESL_GETOPTS **ret_go, char **ret_hmmf
  FAILURE:  /* all errors handled here are user errors, so be polite.  */
   esl_usage(stdout, argv[0], usage);
   if (puts("\nwhere most common options are:")                                 < 0) ESL_XEXCEPTION_SYS(eslEWRITE, "write failed");
-  esl_opt_DisplayHelp(stdout, go, 1, 2, 80); /* 1= group; 2 = indentation; 80=textwidth*/
+  esl_opt_DisplayHelp(stdout, go, 1, 2, 80); // 1= group; 2 = indentation; 80=textwidth
   if (printf("\nTo see more help on available options, do %s -h\n\n", argv[0]) < 0) ESL_XEXCEPTION_SYS(eslEWRITE, "write failed");
   esl_getopts_Destroy(go);
   exit(1);  
@@ -238,15 +239,15 @@ output_header(FILE *ofp, ESL_GETOPTS *go, char *hmmfile, char *seqfile)
   if (esl_opt_IsUsed(go, "--vitlocal")  && fprintf(ofp, "# Vit hit local re-test:           %d residues each side\n",     esl_opt_GetInteger(go, "--vitlocal")) < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
   if (esl_opt_IsUsed(go, "--vitlocal_bg") && fprintf(ofp, "# Vit re-test null, bg share:      %g\n",                      esl_opt_GetReal(go, "--vitlocal_bg"))  < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
 
-  if (esl_opt_IsUsed(go, "--B1")         && fprintf(ofp, "# biased comp MSV window len:      %d\n",             esl_opt_GetInteger(go, "--B1"))       < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
-  if (esl_opt_IsUsed(go, "--B2")         && fprintf(ofp, "# biased comp Viterbi window len:  %d\n",             esl_opt_GetInteger(go, "--B2"))       < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
-  if (esl_opt_IsUsed(go, "--B3")         && fprintf(ofp, "# biased comp Forward window len:  %d\n",             esl_opt_GetInteger(go, "--B3"))       < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
-  if (esl_opt_IsUsed(go, "--bgfile")     && fprintf(ofp, "# file with custom bg probs:       %s\n",             esl_opt_GetString(go, "--bgfile"))    < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--B1")        && fprintf(ofp, "# biased comp MSV window len:      %d\n",            esl_opt_GetInteger(go, "--B1"))       < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--B2")        && fprintf(ofp, "# biased comp Viterbi window len:  %d\n",            esl_opt_GetInteger(go, "--B2"))       < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--B3")        && fprintf(ofp, "# biased comp Forward window len:  %d\n",            esl_opt_GetInteger(go, "--B3"))       < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--bgfile")    && fprintf(ofp, "# file with custom bg probs:       %s\n",            esl_opt_GetString(go, "--bgfile"))    < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
 
   if (esl_opt_IsUsed(go, "--nonull2")   && fprintf(ofp, "# null2 bias corrections:          off\n")                                                 < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
 
   if (esl_opt_IsUsed(go, "--watson")    && fprintf(ofp, "# search only top strand:          on\n")                                                  < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
-  if (esl_opt_IsUsed(go, "--crick") && fprintf(ofp, "# search only bottom strand:       on\n")                                                  < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--crick")     && fprintf(ofp, "# search only bottom strand:       on\n")                                                  < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
 
   if (esl_opt_IsUsed(go, "-Z")          && fprintf(ofp, "# sequence search space set to:    %.0f\n",          esl_opt_GetReal(go, "-Z"))            < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
   if (esl_opt_IsUsed(go, "--seed"))  {
@@ -254,8 +255,8 @@ output_header(FILE *ofp, ESL_GETOPTS *go, char *hmmfile, char *seqfile)
     else if (                                  fprintf(ofp, "# random number seed set to:       %d\n",        esl_opt_GetInteger(go, "--seed"))     < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
   }
   if (esl_opt_IsUsed(go, "--qformat")   && fprintf(ofp, "# input seqfile format asserted:   %s\n",            esl_opt_GetString(go, "--qformat"))   < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
-  if (esl_opt_IsUsed(go, "--w_beta")     && fprintf(ofp, "# window length beta value:        %g\n",             esl_opt_GetReal(go, "--w_beta"))      < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
-  if (esl_opt_IsUsed(go, "--w_length")   && fprintf(ofp, "# window length :                  %d\n",             esl_opt_GetInteger(go, "--w_length")) < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--w_beta")    && fprintf(ofp, "# window length beta value:        %g\n",            esl_opt_GetReal(go, "--w_beta"))      < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
+  if (esl_opt_IsUsed(go, "--w_length")  && fprintf(ofp, "# window length :                  %d\n",            esl_opt_GetInteger(go, "--w_length")) < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
 #ifdef HMMER_THREADS
  if (esl_opt_IsUsed(go, "--cpu")) {
     if (esl_opt_GetInteger(go, "--cpu") == 0) { if (fprintf(ofp, "# multithread parallelization:     off\n")                                         < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed"); }
@@ -274,15 +275,17 @@ main(int argc, char **argv)
   struct cfg_s     cfg;         
   int              status   = eslOK;
 
-  impl_Init();			/* processor-specific initialization */
-  p7_FLogsumInit();		/* we're going to use table-driven Logsum() approximations at times */
+  impl_Init();          // processor-specific initialization
+  p7_FLogsumInit();     // we're going to use table-driven Logsum() approximations at times
 
-  /* Initialize what we can in the config structure (without knowing the alphabet yet) */
+  /* Initialize what we can in the config structure (without knowing
+   * the alphabet yet)
+   */
   cfg.hmmfile    = NULL;
   cfg.seqfile    = NULL;
-  cfg.do_mpi     = FALSE;	           /* this gets reset below, if we init MPI */
-  cfg.nproc      = 0;		           /* this gets reset below, if we init MPI */
-  cfg.my_rank    = 0;		           /* this gets reset below, if we init MPI */
+  cfg.do_mpi     = FALSE;   // this gets reset below, if we init MPI
+  cfg.nproc      = 0;       // this gets reset below, if we init MPI
+  cfg.my_rank    = 0;       // this gets reset below, if we init MPI
 
   process_commandline(argc, argv, &go, &cfg.hmmfile, &cfg.seqfile);    
 
@@ -294,8 +297,9 @@ main(int argc, char **argv)
 
 
 /* serial_master()
- * The serial version of hmmsearch.
- * For each query HMM in <hmmdb> search the database for hits.
+ *
+ * The serial version of nhmmscan.  For each query sequence, search
+ * it against the profile HMMs in <hmmdb>.
  * 
  * A master can only return if it's successful. All errors are handled
  * immediately and fatally with p7_Fail().
@@ -303,19 +307,19 @@ main(int argc, char **argv)
 static int
 serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
 {
-  FILE            *ofp      = stdout;	         // output file for results (default stdout)
-  FILE            *tblfp    = NULL;		 // output stream for tabular per-seq (--tblout)
+  FILE            *ofp      = stdout;            // output file for results (default stdout)
+  FILE            *tblfp    = NULL;              // output stream for tabular per-seq (--tblout)
   FILE            *dfamtblfp= NULL;              // output stream for tabular Dfam format (--dfamtblout)
 
   P7_BG           *bg_manual  = NULL;
 
-  int              seqfmt   = eslSQFILE_UNKNOWN; /* format of seqfile                               */
-  ESL_SQFILE      *sqfp     = NULL;              /* open seqfile                                    */
-  P7_HMMFILE      *hfp      = NULL;		 /* open HMM database file                          */
-  ESL_ALPHABET    *abc      = NULL;              /* sequence alphabet                               */
-  P7_OPROFILE     *om       = NULL;		 /* target profile                                  */
-  ESL_STOPWATCH   *w        = NULL;              /* timing                                          */
-  ESL_SQ          *qsq      = NULL;		 /* query sequence                                  */
+  int              seqfmt   = eslSQFILE_UNKNOWN; // format of seqfile
+  ESL_SQFILE      *sqfp     = NULL;              // open seqfile
+  P7_HMMFILE      *hfp      = NULL;              // open HMM database file
+  ESL_ALPHABET    *abc      = NULL;              // sequence alphabet
+  P7_OPROFILE     *om       = NULL;              // target profile
+  ESL_STOPWATCH   *w        = NULL;              // timing
+  ESL_SQ          *qsq      = NULL;              // query sequence
   int              nquery   = 0;
   int              textw;
   int              status   = eslOK;
@@ -332,13 +336,12 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
   ESL_THREADS     *threadObj= NULL;
   ESL_WORK_QUEUE  *queue    = NULL;
 #endif
+  double           window_beta    = -1.0 ;
+  int              window_length  = -1;
   char             errbuf[eslERRBUFSIZE];
 
-  double window_beta = -1.0 ;
-  int window_length  = -1;
   if (esl_opt_IsUsed(go, "--w_beta")) { if (  ( window_beta   = esl_opt_GetReal(go, "--w_beta") )  < 0 || window_beta > 1  ) esl_fatal("Invalid window-length beta value\n"); }
   if (esl_opt_IsUsed(go, "--w_length")) { if (( window_length = esl_opt_GetInteger(go, "--w_length")) < 4  ) esl_fatal("Invalid window length value\n"); }
-
 
   w = esl_stopwatch_Create();
 
@@ -439,7 +442,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
      // if (qsq->L > NHMMER_MAX_RESIDUE_COUNT)  p7_Fail("Input sequence %s in file %s exceeds maximum length of %d bases.\n",  qsq->name, cfg->seqfile, NHMMER_MAX_RESIDUE_COUNT);
 
       nquery++;
-      esl_stopwatch_Start(w);	                          
+      esl_stopwatch_Start(w);
 
       /* Open the target profile database */
       status = p7_hmmfile_Open(cfg->hmmfile, p7_HMMDBENV, &hfp, NULL);
@@ -462,8 +465,8 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
       {
         /* Create processing pipeline and hit list */
         info[i].th  = p7_tophits_Create();
-        info[i].pli = p7_pipeline_Create(go, 100, 100, TRUE, p7_SCAN_MODELS); /* M_hint = 100, L_hint = 100 are just dummies for now */
-        info[i].pli->hfp = hfp;  /* for two-stage input, pipeline needs <hfp> */
+        info[i].pli = p7_pipeline_Create(go, 100, 100, TRUE, p7_SCAN_MODELS); // M_hint = 100, L_hint = 100 are just dummies for now
+        info[i].pli->hfp = hfp;                                               // for two-stage input, pipeline needs <hfp>
 
         p7_pli_NewSeq(info[i].pli, qsq);
         info[i].qsq = qsq;
@@ -484,23 +487,21 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
 
 #ifdef HMMER_THREADS
       if (ncpus > 0)  hstatus = thread_loop(threadObj, queue, hfp);
-      else	      hstatus = serial_loop(info, hfp);
+      else            hstatus = serial_loop(info, hfp);
 #else
       hstatus = serial_loop(info, hfp);
 #endif
       switch(hstatus)
       {
-        case eslEFORMAT:   p7_Fail("bad file format in HMM file %s",             cfg->hmmfile);	  break;
-        case eslEINCOMPAT: p7_Fail("HMM file %s contains different alphabets",   cfg->hmmfile);	  break;
+        case eslEFORMAT:   p7_Fail("bad file format in HMM file %s",             cfg->hmmfile);   break;
+        case eslEINCOMPAT: p7_Fail("HMM file %s contains different alphabets",   cfg->hmmfile);   break;
         case eslEOF:
         case eslOK:   /* do nothing */
           break;
-        default: 	   p7_Fail("Unexpected error in reading HMMs from %s",   cfg->hmmfile);
+        default:           p7_Fail("Unexpected error in reading HMMs from %s",   cfg->hmmfile);
       }
 
-
-
-      /* merge the results of the search results */
+      /* Merge search results */
       for (i = 1; i < infocnt; ++i)
       {
         p7_tophits_Merge(info[0].th, info[i].th);
@@ -510,8 +511,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
         p7_tophits_Destroy(info[i].th);
       }
 
-
-      /* modify e-value to account for number of models */
+      /* Modify e-value to account for number of models */
       for (i = 0; i < info->th->N ; i++)
       {
         info->th->unsrt[i].lnP         += log((float)info->pli->nmodels);
@@ -519,8 +519,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
         info->th->unsrt[i].sortkey      = -1.0 * info->th->unsrt[i].lnP;
       }
 
-
-      /* it's possible to have duplicates based on how viterbi ranges can overlap */
+      /* It's possible to have duplicates based on how viterbi ranges can overlap */
       p7_tophits_SortByModelnameAndAlipos(info->th);
       p7_tophits_RemoveDuplicates(info->th, info->pli->use_bit_cutoffs);
 
@@ -528,7 +527,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
       p7_tophits_SortBySortkey(info->th);
       p7_tophits_Threshold(info->th, info->pli);
 
-      //tally up total number of hits and target coverage
+      /* Tally up total number of hits and target coverage */
       info->pli->n_output = info->pli->pos_output = 0;
       for (i = 0; i < info->th->N; i++) {
           if ( (info->th->hit[i]->flags & p7_IS_REPORTED) || info->th->hit[i]->flags & p7_IS_INCLUDED) {
@@ -536,9 +535,6 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
               info->pli->pos_output += 1 + (info->th->hit[i]->dcl[0].jali > info->th->hit[i]->dcl[0].iali ? info->th->hit[i]->dcl[0].jali - info->th->hit[i]->dcl[0].iali : info->th->hit[i]->dcl[0].iali - info->th->hit[i]->dcl[0].jali) ;
           }
       }
-
-
-
 
       p7_tophits_Targets(ofp, info->th, info->pli, textw); if (fprintf(ofp, "\n\n") < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
       p7_tophits_Domains(ofp, info->th, info->pli, textw); if (fprintf(ofp, "\n\n") < 0) ESL_EXCEPTION_SYS(eslEWRITE, "write failed");
@@ -558,12 +554,10 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
       esl_sq_Reuse(qsq);
   }
 
-
-
   if      (sstatus == eslEFORMAT) esl_fatal("Parse failed (sequence file %s):\n%s\n",
-					    sqfp->filename, esl_sqfile_GetErrorBuf(sqfp));
+                                            sqfp->filename, esl_sqfile_GetErrorBuf(sqfp));
   else if (sstatus != eslEOF)     esl_fatal("Unexpected error %d reading sequence file %s",
-					    sstatus, sqfp->filename);
+                                            sstatus, sqfp->filename);
 
   /* Terminate outputs - any last words?
    */
@@ -607,14 +601,14 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
 static int
 serial_loop(WORKER_INFO *info, P7_HMMFILE *hfp)
 {
+  P7_OPROFILE   *om           = NULL;
+  P7_SCOREDATA  *scoredata    = NULL;   // hmm-specific data used by nhmmer
+  ESL_ALPHABET  *abc          = NULL;
+  ESL_SQ        *sq_revcmp    = NULL;
+  int            seq_len      = 0;
+  int            prev_hit_cnt = 0;
+  int            i;
   int            status;
-  int i;
-  int seq_len = 0;
-  int prev_hit_cnt = 0;
-  P7_OPROFILE   *om        = NULL;
-  P7_SCOREDATA  *scoredata = NULL;   /* hmm-specific data used by nhmmer */
-  ESL_ALPHABET  *abc = NULL;
-  ESL_SQ        *sq_revcmp = NULL;
 
   if (info->pli->strands != p7_STRAND_TOPONLY && info->qsq->abc->complement != NULL ) {
     sq_revcmp =  esl_sq_CreateDigital(info->qsq->abc);
@@ -624,7 +618,7 @@ serial_loop(WORKER_INFO *info, P7_HMMFILE *hfp)
     info->pli->nres += info->qsq->n;
   }
 
-  /* Main loop: */
+  /* Main loop */
   while ((status = p7_oprofile_ReadMSV(hfp, &abc, &om)) == eslOK)
   {
       seq_len = 0;
@@ -634,10 +628,10 @@ serial_loop(WORKER_INFO *info, P7_HMMFILE *hfp)
       p7_oprofile_ReconfigLength(om, info->qsq->n);
 
       if (info->bg_default != NULL) {
-        /*bg was overridden by --bgfile; we need to fix all the scores
-         *-First, compute emissions based on bg_default
-         *-Then use those emissions to compute new scores for fwd, vit and msv, based on bg
-         *We need to ReadRest now, so we correctly compute fwd_emissions
+        /* bg was overridden by --bgfile; we need to fix all the scores
+         *   - First, compute emissions based on bg_default
+         *   - Then use those emissions to compute new scores for fwd, vit and msv, based on bg
+         * We need to ReadRest now, so we correctly compute fwd_emissions
          */
         p7_oprofile_ReadRest(info->pli->hfp, om);
         if ((status = p7_pli_NewModelThresholds(info->pli, om)) != eslOK)  return status;
@@ -650,7 +644,7 @@ serial_loop(WORKER_INFO *info, P7_HMMFILE *hfp)
 
       scoredata = p7_hmm_ScoreDataCreate(om, FALSE);
 
-      //reverse complement
+      /* Reverse complement */
       if (info->pli->strands != p7_STRAND_TOPONLY && info->qsq->abc->complement != NULL )
       {
         status = p7_Pipeline_LongTarget(info->pli, om, scoredata, info->bg, info->th, 0, sq_revcmp, p7_COMPLEMENT, NULL, NULL, NULL/*, NULL, NULL, NULL*/);
@@ -709,32 +703,32 @@ thread_loop(ESL_THREADS *obj, ESL_WORK_QUEUE *queue, P7_HMMFILE *hfp)
       
   /* Main loop: */
   while (sstatus == eslOK)
-  {
+    {
       block = (P7_OM_BLOCK *) newBlock;
       sstatus = p7_oprofile_ReadBlockMSV(hfp, &abc, block);
 
       if (sstatus == eslEOF)
-      {
-        if (eofCount < esl_threads_GetWorkerCount(obj)) sstatus = eslOK;
-        ++eofCount;
-      }
-	  
+        {
+          if (eofCount < esl_threads_GetWorkerCount(obj)) sstatus = eslOK;
+          ++eofCount;
+        }
+
       if (sstatus == eslOK)
-      {
-        status = esl_workqueue_ReaderUpdate(queue, block, &newBlock);
-        if (status != eslOK) esl_fatal("Work queue reader failed");
-      }
-  }
+        {
+          status = esl_workqueue_ReaderUpdate(queue, block, &newBlock);
+          if (status != eslOK) esl_fatal("Work queue reader failed");
+        }
+    }
 
   status = esl_workqueue_ReaderUpdate(queue, block, NULL);
   if (status != eslOK) esl_fatal("Work queue reader failed");
 
   if (sstatus == eslEOF)
-  {
+    {
       /* wait for all the threads to complete */
       esl_threads_WaitForFinish(obj);
       esl_workqueue_Complete(queue);  
-  }
+    }
   
   esl_alphabet_Destroy(abc);
   return sstatus;
@@ -743,19 +737,18 @@ thread_loop(ESL_THREADS *obj, ESL_WORK_QUEUE *queue, P7_HMMFILE *hfp)
 static void 
 pipeline_thread(void *arg)
 {
-  int i, j;
-  int status;
-  int workeridx;
-  WORKER_INFO   *info;
-  ESL_THREADS   *obj;
-  P7_OM_BLOCK   *block;
-  void          *newBlock;
-  P7_OPROFILE   *om        = NULL;
-  P7_SCOREDATA  *scoredata = NULL;   /* hmm-specific data used by nhmmer */
-
-  int seq_len = 0;
-  int prev_hit_cnt = 0;
-  ESL_SQ        *sq_revcmp = NULL;
+  WORKER_INFO   *info         = NULL;
+  ESL_THREADS   *obj          = NULL;
+  P7_OM_BLOCK   *block        = NULL;
+  void          *newBlock     = NULL;
+  P7_OPROFILE   *om           = NULL;
+  P7_SCOREDATA  *scoredata    = NULL;   // hmm-specific data used by nhmmer
+  ESL_SQ        *sq_revcmp    = NULL;
+  int            seq_len      = 0;
+  int            prev_hit_cnt = 0;
+  int            workeridx;
+  int            i, j;
+  int            status;
 
   impl_Init();
 
@@ -767,7 +760,7 @@ pipeline_thread(void *arg)
   status = esl_workqueue_WorkerUpdate(info->queue, NULL, &newBlock);
   if (status != eslOK) esl_fatal("Work queue worker failed");
 
-  //reverse complement
+  /* Reverse complement */
   if (info->pli->strands != p7_STRAND_TOPONLY && info->qsq->abc->complement != NULL ) {
     sq_revcmp =  esl_sq_CreateDigital(info->qsq->abc);
     esl_sq_Copy(info->qsq,sq_revcmp);
@@ -775,11 +768,11 @@ pipeline_thread(void *arg)
     info->pli->nres += info->qsq->n;
   }
 
-  /* loop until all blocks have been processed */
+  /* Loop until all blocks have been processed */
   block = (P7_OM_BLOCK *) newBlock;
   while (block->count > 0)
   {
-      /* Main loop: */
+      /* Main loop */
       for (i = 0; i < block->count; ++i)
       {
         om = block->list[i];
@@ -790,10 +783,10 @@ pipeline_thread(void *arg)
         p7_oprofile_ReconfigLength(om, info->qsq->n);
 
         if (info->bg_default != NULL) {
-          /*bg was overridden by --bgfile; we need to fix all the scores
-           *-First, compute emissions based on bg_default
-           *-Then use those emissions to compute new scores for fwd, vit and msv, based on bg
-           *We need to ReadRest now, so we correctly compute fwd_emissions
+          /* bg was overridden by --bgfile; we need to fix all the scores
+           *  - First, compute emissions based on bg_default
+           *  - Then use those emissions to compute new scores for fwd, vit and msv, based on bg
+           * We need to ReadRest now, so we correctly compute fwd_emissions
            */
           p7_oprofile_ReadRest(info->pli->hfp, om);
           if ((status = p7_pli_NewModelThresholds(info->pli, om)) != eslOK)  esl_fatal("Error setting thresholds in worker thread");
@@ -806,7 +799,7 @@ pipeline_thread(void *arg)
 
         scoredata = p7_hmm_ScoreDataCreate(om, FALSE);
 
-        //reverse complement
+        /* Reverse complement */
         if (info->pli->strands != p7_STRAND_TOPONLY && info->qsq->abc->complement != NULL )
         {
           status = p7_Pipeline_LongTarget(info->pli, om, scoredata, info->bg, info->th, 0, sq_revcmp, p7_COMPLEMENT, NULL, NULL, NULL/*, NULL, NULL, NULL*/);
@@ -838,13 +831,11 @@ pipeline_thread(void *arg)
         block->list[i] = NULL;
       }
 
-
       status = esl_workqueue_WorkerUpdate(info->queue, block, &newBlock);
       if (status != eslOK) esl_fatal("Work queue worker failed");
 
       block = (P7_OM_BLOCK *) newBlock;
   }
-
 
   esl_sq_Destroy(sq_revcmp);
   if (info->fwd_emissions != NULL) free(info->fwd_emissions);
@@ -855,11 +846,10 @@ pipeline_thread(void *arg)
   esl_threads_Finished(obj, workeridx);
   return;
 
-
 ERROR:
   esl_fatal("Error allocating memory in work queue");
   return;
 }
-#endif   /* HMMER_THREADS */
+#endif // HMMER_THREADS
 
 
