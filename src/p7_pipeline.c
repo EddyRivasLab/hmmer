@@ -28,7 +28,6 @@
 typedef struct {
   ESL_SQ           *tmpseq; // - a new or reused digital sequence object used for p7_alidisplay_Create() call
   P7_BG            *bg;
-  P7_OPROFILE      *om;
   float            *scores;
   float            *fwd_emissions_arr;
 } P7_PIPELINE_LONGTARGET_OBJS;
@@ -1781,24 +1780,10 @@ p7_Pipeline_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_SCOREDATA *data,
   P7_HMM_WINDOW    *window;
   FM_SEQDATA        seq_data;
 
-  P7_PIPELINE_LONGTARGET_OBJS *pli_tmp;
+  P7_PIPELINE_LONGTARGET_OBJS *pli_tmp = NULL;
 
   if ((sq && (sq->n == 0)) || (fmf && (fmf->N == 0))) return eslOK;    /* silently skip length 0 seqs; they'd cause us all sorts of weird problems */
 
-
-  ESL_ALLOC(pli_tmp, sizeof(P7_PIPELINE_LONGTARGET_OBJS));
-  pli_tmp->tmpseq = NULL;
-  pli_tmp->bg = p7_bg_Clone(bg);
-  pli_tmp->om = p7_oprofile_Create(om->M, om->abc);
-  ESL_ALLOC(pli_tmp->scores, sizeof(float) * om->abc->Kp * 4); //allocation of space to store scores that will be used in p7_oprofile_Update(Fwd|Vit|MSV)EmissionScores
-  ESL_ALLOC(pli_tmp->fwd_emissions_arr, sizeof(float) *  om->abc->Kp * (om->M+1));
-
-  memset(pli_tmp->fwd_emissions_arr, 0, sizeof(float) *  om->abc->Kp * (om->M+1));
-  // ^^ note on why the memset() is there:
-  // p7_oprofile_GetFwdEmissionsScoreArray() appears problematic.
-  // iss #320 detected use of uninitialized memory and I'm not surprised; probably not the only thing wrong.
-  // the memset() above is added to patch iss #320, but I expect other more subtle problems. See note on the function.
-  // [SRE 2024/0107-h3-iss320]
 
   msv_windowlist.windows = NULL;
   vit_windowlist.windows = NULL;
@@ -1825,6 +1810,20 @@ p7_Pipeline_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_SCOREDATA *data,
   /* convert hits to windows, merging neighboring windows
    */
   if ( msv_windowlist.count > 0 ) {
+
+    /* Only a target with windows to search needs these; most short targets have none */
+    ESL_ALLOC(pli_tmp, sizeof(P7_PIPELINE_LONGTARGET_OBJS));
+    pli_tmp->tmpseq = NULL;
+    pli_tmp->bg = p7_bg_Clone(bg);
+    ESL_ALLOC(pli_tmp->scores, sizeof(float) * om->abc->Kp * 4); //allocation of space to store scores that will be used in p7_oprofile_Update(Fwd|Vit|MSV)EmissionScores
+    ESL_ALLOC(pli_tmp->fwd_emissions_arr, sizeof(float) *  om->abc->Kp * (om->M+1));
+
+    memset(pli_tmp->fwd_emissions_arr, 0, sizeof(float) *  om->abc->Kp * (om->M+1));
+    // ^^ note on why the memset() is there:
+    // p7_oprofile_GetFwdEmissionsScoreArray() appears problematic.
+    // iss #320 detected use of uninitialized memory and I'm not surprised; probably not the only thing wrong.
+    // the memset() above is added to patch iss #320, but I expect other more subtle problems. See note on the function.
+    // [SRE 2024/0107-h3-iss320]
 
     /* In scan mode, if it passes the MSV filter, read the rest of the profile */
     if (!fmf && pli->hfp)
@@ -1964,7 +1963,6 @@ p7_Pipeline_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_SCOREDATA *data,
 
   if (pli_tmp != NULL) {
     if (pli_tmp->bg != NULL)     p7_bg_Destroy(pli_tmp->bg);
-    if (pli_tmp->om != NULL)     p7_oprofile_Destroy(pli_tmp->om);
     if (pli_tmp->scores != NULL)        free (pli_tmp->scores);
     if (pli_tmp->fwd_emissions_arr != NULL) free (pli_tmp->fwd_emissions_arr);
     free(pli_tmp);
@@ -1979,7 +1977,6 @@ ERROR:
   if (pli_tmp != NULL) {
     if (pli_tmp->tmpseq != NULL) esl_sq_Destroy(pli_tmp->tmpseq);
     if (pli_tmp->bg != NULL)     p7_bg_Destroy(pli_tmp->bg);
-    if (pli_tmp->om != NULL)     p7_oprofile_Destroy(pli_tmp->om);
     if (pli_tmp->scores != NULL)        free (pli_tmp->scores);
     if (pli_tmp->fwd_emissions_arr != NULL) free (pli_tmp->fwd_emissions_arr);
     free(pli_tmp);
