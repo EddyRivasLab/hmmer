@@ -93,6 +93,14 @@ p7_builder_Create(const ESL_GETOPTS *go, const ESL_ALPHABET *abc)
 
   bld->max_insert_len = 0;
 
+  /* Window length (MAXL) control for DNA/RNA models. hmmbuild and
+   * nhmmer set these from their --w_length and --w_beta options. Not
+   * read from <go> here, because other callers that pass <go>
+   * (jackhmmer, hmmclient) don't have those options.
+   */
+  bld->w_len          = -1;                       // -1 = unset; use w_beta
+  bld->w_beta         = p7_DEFAULT_WINDOW_BETA;
+
   /* The default RE target is alphabet dependent. */
   if (go != NULL &&  esl_opt_IsOn (go, "--ere")) 
     bld->re_target = esl_opt_GetReal(go, "--ere");

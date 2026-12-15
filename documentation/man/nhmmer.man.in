@@ -694,12 +694,16 @@ on the length at which nhmmer expects to find an instance of the
 model is set such that the fraction of all sequences generated
 by the model with length >= W is less than  
 .IR <x> . 
-The default is 1e-7. 
-This flag may be used to override the value of 
+Profile HMMs for DNA/RNA have a
 .I W
-established for the model by 
+parameter (called MAXL in the file) that was precalculated
+by
 .BR hmmbuild ,
-or when the query is sequence-based.
+and this option overrides and recalculates that parameter.
+For sequence or MSA queries,
+the default for
+.B \-\-w_beta
+is 1e-7.
 
 .TP 
 .BI \-\-w_length " <n>"

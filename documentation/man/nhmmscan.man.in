@@ -399,35 +399,6 @@ is case-insensitive (\fBfasta\fR or \fBFASTA\fR both work).
 
 
 .TP 
-.BI \-\-w_beta " <x>"
-Window length tail mass.
-The upper bound, W, 
-on the length at which nhmmer expects to find an instance of the 
-model is set such that the fraction of all sequences generated
-by the model with length >= W is less than  
-.IR <x> . 
-The default is 1e-7. 
-This flag may be used to override the value of W
-established for the model by 
-.BR hmmbuild .
-
-
-
-.TP 
-.BI \-\-w_length " <n>"
-Override the model instance length upper bound, W,
-which is otherwise controlled by
-.BR \-\-w_beta . 
-It should be larger than the model length. The value of  W
-is used deep in the acceleration pipeline, and modest changes
-are not expected to impact results (though larger values of W
-do lead to longer run time). 
-This flag may be used to override the value of W
-established for the model by 
-.BR hmmbuild .
-
-
-.TP 
 .B \-\-watson 
 Only search the top strand. By default both the query sequence
 and its reverse-complement are searched.

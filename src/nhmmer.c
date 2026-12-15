@@ -193,8 +193,8 @@ struct cfg_s {
 
   int              textw;             // max width of text lines in <ofp> main output
   int              ncpus;             // number of worker threads; 0 if not multithreaded
-  double           window_beta;       // max length of an expected match is determined probabilistically: P(1 - window_beta) of probability mass
-  int              window_length;     //  ... window_beta calculation can be overridden by an explicit max expected match length
+  double           window_beta;       // MAXL from len CDF: P(1 - window_beta). -1 if --w_beta not used.
+  int              window_length;     //  ... window_beta calc can be overridden by explicit MAXL. -1 if --w_length not used.
   double           F1;                // default F1 MSV filter threshold differs for FM-index: 0.03 instead of 0.2.
 };
 
@@ -383,7 +383,9 @@ main(int argc, char **argv)
         }
       nquery++;
 
-      /* Assign HMM max_length
+      /* Assign HMM max_length (MAXL). Query HMM file already has MAXL
+       * set by hmmbuild or (for seq or MSA query) the builder. Only
+       * recalculate it if asked with --w_length or --w_beta.
        */
       if      (cfg.window_length > 0)   hmm->max_length = cfg.window_length;
       else if (cfg.window_beta   > 0)   p7_Builder_MaxLength(hmm, cfg.window_beta);
@@ -933,7 +935,7 @@ initialize_cfg(ESL_GETOPTS *go, struct cfg_s *cfg)
   if (esl_opt_GetBoolean(go, "--notextw")) cfg->textw = 0;
   else                                     cfg->textw = esl_opt_GetInteger(go, "--textw");
 
-  cfg->window_beta   = esl_opt_GetReal(go, "--w_beta");
+  cfg->window_beta   = esl_opt_IsUsed(go, "--w_beta") ? esl_opt_GetReal   (go, "--w_beta")   : -1.0;
   cfg->window_length = esl_opt_IsOn(go, "--w_length") ? esl_opt_GetInteger(go, "--w_length") : -1;
 
   cfg->F1 = esl_opt_GetReal(go, "--F1");
@@ -949,7 +951,7 @@ initialize_cfg(ESL_GETOPTS *go, struct cfg_s *cfg)
       if (cfg->qseq_fp)
         p7_builder_SetScoreSystem (cfg->builder, esl_opt_GetString(go, "--mxfile"), NULL, esl_opt_GetReal(go, "--popen"), esl_opt_GetReal(go, "--pextend"), cfg->bg);
 
-      cfg->builder->w_beta = cfg->window_beta;
+      cfg->builder->w_beta = esl_opt_GetReal(go, "--w_beta");   // default p7_DEFAULT_WINDOW_BETA, if not set on cmdline
       cfg->builder->w_len  = cfg->window_length;
     }
   else cfg->builder = NULL;

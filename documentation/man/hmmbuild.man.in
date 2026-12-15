@@ -469,21 +469,18 @@ is 0, the random number generator is seeded arbitrarily, and
 stochastic simulations will vary from run to run of the same command.
 The default seed is 42.
 
-
 .TP 
 .BI \-\-w_beta " <x>"
 Window length tail mass.
 The upper bound,
 .IR W ,
-on the length at which nhmmer expects to find an instance of the 
+on the length at which nhmmer/nhmmscan expect to find an instance of the 
 model is set such that the fraction of all sequences generated
-by the model with length 
-.I ">= W"
-is less than  
+by the model with length >= W is less than  
 .IR <x> . 
 The default is 1e-7. 
-
-
+.I W
+is saved in the model file (in the MAXL field).
 
 .TP 
 .BI \-\-w_length " <n>"
