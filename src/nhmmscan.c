@@ -502,10 +502,12 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
         p7_tophits_Destroy(info[i].th);
       }
 
-      /* Modify e-value to account for number of models */
+      /* Modify E-value to account for search space (Z):
+       * the number of models, or as set by -Z.
+       */
       for (i = 0; i < info->th->N ; i++)
       {
-        info->th->unsrt[i].lnP         += log((float)info->pli->nmodels);
+        info->th->unsrt[i].lnP         += log(info->pli->Z);
         info->th->unsrt[i].dcl[0].lnP   = info->th->unsrt[i].lnP;
         info->th->unsrt[i].sortkey      = -1.0 * info->th->unsrt[i].lnP;
       }
