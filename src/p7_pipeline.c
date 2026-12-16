@@ -1813,8 +1813,12 @@ p7_Pipeline_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_SCOREDATA *data,
 
     /* Only a target with windows to search needs these; most short targets have none */
     ESL_ALLOC(pli_tmp, sizeof(P7_PIPELINE_LONGTARGET_OBJS));
-    pli_tmp->tmpseq = NULL;
-    pli_tmp->bg = p7_bg_Clone(bg);
+    pli_tmp->tmpseq            = NULL;
+    pli_tmp->bg                = NULL;
+    pli_tmp->scores            = NULL;
+    pli_tmp->fwd_emissions_arr = NULL;
+
+    if ((pli_tmp->bg = p7_bg_Clone(bg)) == NULL) { status = eslEMEM; goto ERROR; }
     ESL_ALLOC(pli_tmp->scores, sizeof(float) * om->abc->Kp * 4); //allocation of space to store scores that will be used in p7_oprofile_Update(Fwd|Vit|MSV)EmissionScores
     ESL_ALLOC(pli_tmp->fwd_emissions_arr, sizeof(float) *  om->abc->Kp * (om->M+1));
 
@@ -1886,9 +1890,11 @@ p7_Pipeline_LongTarget(P7_PIPELINE *pli, P7_OPROFILE *om, P7_SCOREDATA *data,
 
   /* Pass each remaining window on to the remaining pipeline */
     p7_hmmwindow_init(&vit_windowlist);
-    pli_tmp->tmpseq = esl_sq_CreateDigital(om->abc);
-    if (!fmf )
+    if ((pli_tmp->tmpseq = esl_sq_CreateDigital(om->abc)) == NULL) { status = eslEMEM; goto ERROR; }
+    if (!fmf ) {
       free (pli_tmp->tmpseq->dsq);  //this ESL_SQ object is just a container that'll point to a series of other DSQs, so free the one we just created inside the larger SQ object
+      pli_tmp->tmpseq->dsq = NULL;  // ... and NULL it, so the ERROR path's esl_sq_Destroy() doesn't free it again
+    }
 
 
     for (i=0; i<msv_windowlist.count; i++){
