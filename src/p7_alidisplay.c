@@ -253,7 +253,8 @@ p7_alidisplay_Create(const P7_TRACE *tr, int which, const P7_OPROFILE *om, const
   return ad;
 
  ERROR:
-  p7_alidisplay_Destroy(ad);
+  if (ad) free(ad->mem);   /* not p7_alidisplay_Destroy(): with <ad->mem> NULL, it would free fields not yet set */
+  free(ad);
   return NULL;
 }
 
