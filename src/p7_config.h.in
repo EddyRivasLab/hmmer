@@ -23,11 +23,20 @@
  *    It can be edited and configured manually before compilation.
  *****************************************************************/
 
-/* p7_MAXM     sets the maximum allowed model length, in consensus
- *             positions. 
+/* p7_MAXM sets the maximum allowed model length, in consensus
+ *         positions. In H3, this is only used for sanity checking
+ *         inputs. In H4, it will become a more consequential limit.
  */
 #ifndef p7_MAXM
-#define p7_MAXM  100000
+#define p7_MAXM  1000000
+#endif
+
+/* p7_MAXL_LIMIT Upper bound on a DNA/RNA model's MAXL accepted on
+ *               input. p7_Builder_MaxLength() never produces more
+ *               than 20M, and M <= p7_MAXM.
+ */
+#ifndef p7_MAXL_LIMIT
+#define p7_MAXL_LIMIT  (20 * p7_MAXM)
 #endif
 
 /* p7_RAMLIMIT controls the switch from fast full DP to slow

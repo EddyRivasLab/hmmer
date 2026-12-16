@@ -283,6 +283,7 @@ p7_oprofile_ReadMSV(P7_HMMFILE *hfp, ESL_ALPHABET **byp_abc, P7_OPROFILE **ret_o
   om->name[n] = '\0';   // a valid file stores the \0, but guard against adversarial input
 
   if (! fread((char *) &(om->max_length), sizeof(int),        1,             hfp->ffp)) ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read max_length");
+  if (om->max_length != -1 && (om->max_length < 1 || om->max_length > p7_MAXL_LIMIT))   ESL_XFAIL(eslEFORMAT, hfp->errbuf, "bad max length MAXL=%d", om->max_length);
   if (! fread((char *) &(om->tbm_b),      sizeof(uint8_t),    1,             hfp->ffp)) ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read tbm");
   if (! fread((char *) &(om->tec_b),      sizeof(uint8_t),    1,             hfp->ffp)) ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read tec");
   if (! fread((char *) &(om->tjb_b),      sizeof(uint8_t),    1,             hfp->ffp)) ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read tjb");

@@ -553,7 +553,7 @@ main(int argc, char **argv)
   printf("   k matrix values range from %f to %f\n", dmx_upper_min(kmx), dmx_upper_max(kmx));
   printf("iref matrix values range from %f to %f\n", dmx_upper_min(iref), dmx_upper_max(iref));
 
-  expected = (double) nseq * 2. / (double) (M*(M+1));
+  expected = (double) nseq * 2. / ((double) M * (double) (M+1));
   for (i = 0; i < kmx->m; i++)
     for (j = i; j < kmx->n; j++)
       kmx->mx[i][j] = log(kmx->mx[i][j] / expected) / log(2.0);

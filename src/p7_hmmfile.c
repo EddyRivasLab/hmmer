@@ -23,8 +23,9 @@
 
 #include "easel.h"
 #include "esl_alphabet.h"
-#include "esl_ssi.h"     /* this gives us esl_byteswap */
-#include "esl_vectorops.h"   /* gives us esl_vec_FCopy()   */
+#include "esl_mem.h"
+#include "esl_ssi.h"         // this gives us esl_byteswap
+#include "esl_vectorops.h"   // gives us esl_vec_FCopy()
 
 #include "hmmer.h"
 
@@ -1251,6 +1252,9 @@ read_asc30hmm(P7_HMMFILE *hfp, ESL_ALPHABET **ret_abc, P7_HMM **opt_hmm)
   char         *tok2 = NULL;
   char         *tok3 = NULL;
   char         *tok4 = NULL;
+  int           toklen;
+  int           nc;
+  int32_t       maxl;
   int           alphatype;
   int           k,x;
   off_t         offset = 0;
@@ -1314,8 +1318,10 @@ read_asc30hmm(P7_HMMFILE *hfp, ESL_ALPHABET **ret_abc, P7_HMM **opt_hmm)
       }  
 
       else if (hfp->format >= p7_HMMFILE_3c && strcmp(tag, "MAXL") == 0) {
-	if ((status = esl_fileparser_GetTokenOnLine(hfp->efp, &tok1, NULL))  != eslOK) ESL_XFAIL(eslEFORMAT, hfp->errbuf, "No max length found on MAXL line");
-	if ((hmm->max_length = atoi(tok1))                                   == 0)     ESL_XFAIL(eslEFORMAT, hfp->errbuf, "Invalid max length %s on MAXL line", tok1);
+	if ((status = esl_fileparser_GetTokenOnLine(hfp->efp, &tok1, &toklen)) != eslOK) ESL_XFAIL(eslEFORMAT, hfp->errbuf, "No max length found on MAXL line");
+	if (esl_mem_strtoi32(tok1, toklen, 10, &nc, &maxl) != eslOK || nc != toklen || maxl < 1 || maxl > p7_MAXL_LIMIT)
+	  ESL_XFAIL(eslEFORMAT, hfp->errbuf, "Invalid max length %s on MAXL line (must be 1..%d)", tok1, p7_MAXL_LIMIT);
+	hmm->max_length = maxl;
       }
 
       else if (strcmp(tag, "ALPH") == 0) {
@@ -1667,6 +1673,7 @@ read_bin30hmm(P7_HMMFILE *hfp, ESL_ALPHABET **ret_abc, P7_HMM **opt_hmm)
   if (! fread((char *) &(hmm->eff_nseq),   sizeof(float), 1, hfp->f))                                ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read eff_nseq");
   if (hfp->format >= p7_HMMFILE_3c) {
     if (! fread((char *) &(hmm->max_length), sizeof(int),   1, hfp->f))                         ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read max_length");
+    if (hmm->max_length != -1 && (hmm->max_length < 1 || hmm->max_length > p7_MAXL_LIMIT))     ESL_XFAIL(eslEFORMAT, hfp->errbuf, "bad max length MAXL=%d", hmm->max_length);
   }
   if (read_bin_string(hfp->f, &(hmm->ctime))  != eslOK)                                       ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read ctime");
   if ((hmm->flags & p7H_MAP)  && ! fread((char *) hmm->map, sizeof(int), hmm->M+1, hfp->f))   ESL_XFAIL(eslEFORMAT, hfp->errbuf, "failed to read map");

@@ -561,9 +561,9 @@ p7_SingleBuilder(P7_BUILDER *bld, ESL_SQ *sq, P7_BG *bg, P7_HMM **opt_hmm,
  * probability of the model emitting sequences of all lengths up to some
  * threshold, based on a dynamic-programming approach.  See TJW 01/14/2010 notes (p1)
  *
- * The idea is to find the length such that all but e.g. 1e-7 sequences emitted
- * by the model are at most that long. The method conceptually fills in a table of
- * length at most length_bound (usually 20 * model_length, up to at most 100,000),
+ * The idea is to find the length such that all but e.g. 1e-7
+ * sequences emitted by the model are at most that long. The method
+ * conceptually fills in a table of length at most <length_bound>,
  * though in practice, only two columns are used to store values;
  *
  * Letting i correspond to the ith state of the model,
@@ -650,13 +650,12 @@ p7_SingleBuilder(P7_BUILDER *bld, ESL_SQ *sq, P7_BG *bg, P7_HMM **opt_hmm,
  * (2) each D[i] should contribute (1-t_dd)D[i] to Y.
  *
  * If the probability threshold isn't met before reaching length_bound, then MAXL is
- * simply set to length_bound (usually 20 * model_length).
+ * simply set to length_bound (20M for M<5K; 100K for M<=50K; 2M above that). 
  *
  *
  * Args:      hmm         - p7_HMM (required for the transition probabilities)
  *
  * Returns:   <eslOK> on success. The max length is set in hmm->max_length.
-
  */
 int
 p7_Builder_MaxLength (P7_HMM *hmm, double emit_thresh)
@@ -671,7 +670,7 @@ p7_Builder_MaxLength (P7_HMM *hmm, double emit_thresh)
   double **M            = NULL;
   double **D            = NULL;
   int      model_len    = hmm->M; // model length
-  int      length_bound = ESL_MAX(model_len, ESL_MIN(20*model_len, 100000)); // cap on # iterations (aka max model length)
+  int      length_bound = ESL_MIN(20*model_len, ESL_MAX(2*model_len, 100000));   // cap on # iterations (aka max model length)
   int      status;
   
   if (model_len==1) {
