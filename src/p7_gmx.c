@@ -151,6 +151,7 @@ p7_gmx_GrowTo(P7_GMX *gx, int M, int L)
   return eslOK;
 
  ERROR:
+  gx->validR = 0;   /* <dp_mem> may have moved: make the next call reset the row pointers */
   return status;
 }
 

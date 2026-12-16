@@ -145,7 +145,10 @@ p7_alidisplay_Create(const P7_TRACE *tr, int which, const P7_OPROFILE *om, const
   sq_desclen  = strlen(sq->desc);                           n += sq_desclen  + 1; /* same for desc              */
  
   ESL_ALLOC(ad, sizeof(P7_ALIDISPLAY));
-  ad->mem = NULL;
+  ad->rfline  = ad->mmline = ad->csline = ad->model = ad->mline = ad->aseq = ad->ntseq = ad->ppline = NULL;
+  ad->hmmname = ad->hmmacc = ad->hmmdesc = NULL;
+  ad->sqname  = ad->sqacc  = ad->sqdesc  = NULL;
+  ad->mem     = NULL;
 
   pos = 0; 
   ad->memsize = sizeof(char) * n;
@@ -253,8 +256,7 @@ p7_alidisplay_Create(const P7_TRACE *tr, int which, const P7_OPROFILE *om, const
   return ad;
 
  ERROR:
-  if (ad) free(ad->mem);   /* not p7_alidisplay_Destroy(): with <ad->mem> NULL, it would free fields not yet set */
-  free(ad);
+  p7_alidisplay_Destroy(ad);
   return NULL;
 }
 
