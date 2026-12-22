@@ -190,7 +190,7 @@ main(int argc, char **argv)
   esl_scorematrix_JointToConditionalOnQuery(abc, Q);
 
   /* Open the query sequence file in FASTA format */
-  status = esl_sqfile_Open(qfile, eslSQFILE_FASTA, NULL, &qfp);
+  status = esl_sqfile_OpenDigital(abc, qfile, eslSQFILE_FASTA, NULL, &qfp);
   if      (status == eslENOTFOUND) esl_fatal("No such file %s.", qfile);
   else if (status == eslEFORMAT)   esl_fatal("Format of %s unrecognized.", qfile);
   else if (status == eslEINVAL)    esl_fatal("Can't autodetect stdin or .gz.");

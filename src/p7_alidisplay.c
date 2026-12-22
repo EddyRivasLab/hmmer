@@ -2177,7 +2177,7 @@ main(int argc, char **argv)
   p7_hmmfile_Close(hfp);
 
   /* Read a single sequence from a file */
-  if (esl_sqfile_Open(seqfile, eslSQFILE_UNKNOWN, NULL, &sqfp) != eslOK) p7_Fail("Failed to open sequence file %s", seqfile);
+  if (esl_sqfile_OpenDigital(abc, seqfile, eslSQFILE_UNKNOWN, NULL, &sqfp) != eslOK) p7_Fail("Failed to open sequence file %s", seqfile);
   sq = esl_sq_CreateDigital(abc);
   if (esl_sqfile_Read(sqfp, sq) != eslOK) p7_Fail("Failed to read sequence");
 

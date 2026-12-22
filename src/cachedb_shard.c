@@ -143,6 +143,7 @@ p7_seqcache_Open_master(char *seqfile, P7_SEQCACHE **ret_cache, char *errbuf)
 
   abc = esl_alphabet_Create(eslAMINO);
   sq  = esl_sq_CreateDigital(abc);
+  esl_sqfile_SetDigital(sqfp, abc);
 
   cache->db_cnt      = db_cnt;
   cache->db          = db;
@@ -417,6 +418,7 @@ p7_seqcache_Open_shard(char *seqfile, P7_SEQCACHE **ret_cache, char *errbuf, int
 
   abc = esl_alphabet_Create(eslAMINO);
   sq  = esl_sq_CreateDigital(abc);
+  esl_sqfile_SetDigital(sqfp, abc);
 
   cache->db_cnt      = db_cnt;
   cache->db          = db;
@@ -775,6 +777,7 @@ main(int argc, char **argv)
       return status;
     }
     printf("Database %d: %s\n", db_inx, seqfile);
+    esl_sqfile_SetDigital(sqfp, abc);
 
     while ((status = esl_sqfile_Read(sqfp, sq)) == eslOK) {
       int sum = 0;

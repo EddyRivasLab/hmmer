@@ -910,6 +910,7 @@ mpi_master(ESL_GETOPTS *go, struct cfg_s *cfg)
       /* One-time initializations after alphabet <abc> becomes known */
       output_header(ofp, go, cfg->hmmfile, cfg->dbfile);
       dbsq = esl_sq_CreateDigital(abc);
+      esl_sqfile_SetDigital(dbfp, abc);
       bg = p7_bg_Create(abc);
     }
   

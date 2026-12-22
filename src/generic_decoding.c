@@ -407,7 +407,7 @@ main(int argc, char **argv)
  
   /* Read in one target sequence */
   sq     = esl_sq_CreateDigital(abc);
-  if (esl_sqfile_Open(seqfile, format, NULL, &sqfp) != eslOK) p7_Fail("Failed to open sequence file %s", seqfile);
+  if (esl_sqfile_OpenDigital(abc, seqfile, format, NULL, &sqfp) != eslOK) p7_Fail("Failed to open sequence file %s", seqfile);
   if (esl_sqfile_Read(sqfp, sq)                       != eslOK) p7_Fail("Failed to read sequence");
   esl_sqfile_Close(sqfp);
  
