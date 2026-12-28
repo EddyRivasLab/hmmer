@@ -529,11 +529,12 @@ AC_SEARCH_LIBS(clock_gettime, [rt posix4])
 
 # Defines HAVE_SYS_TYPES_H, HAVE_STDINT_H, etc.
 AC_CHECK_HEADERS([ \
-  endian.h\
-  inttypes.h\
-  stdint.h\
-  unistd.h\
-  sys/types.h\
+  endian.h    \
+  inttypes.h  \
+  stdint.h    \
+  strings.h   \
+  unistd.h    \
+  sys/types.h \
   netinet/in.h
 ])
 
@@ -574,12 +575,16 @@ fi
 ################################################################
 # 8. Checks for types
 #################################################################
+
+AC_TYPE_INT8_T
+AC_TYPE_INT16_T
+AC_TYPE_INT32_T
+AC_TYPE_INT64_T
 AC_TYPE_UINT8_T
 AC_TYPE_UINT16_T
 AC_TYPE_UINT32_T
 AC_TYPE_UINT64_T
 AC_TYPE_OFF_T
-
 
 ################################################################
 # 9. Checks for structures - currently none
@@ -645,20 +650,28 @@ AX_GCC_FUNC_ATTRIBUTE(format)
 # 11. Checks for functions, defining HAVE_FOO when foo is found
 ################################################################
 
-AC_CHECK_FUNCS(mkstemp)
-AC_CHECK_FUNCS(popen)
-AC_CHECK_FUNCS(putenv)
-AC_CHECK_FUNCS(strcasecmp)
-AC_CHECK_FUNCS(strsep)
-AC_CHECK_FUNCS(times)
-AC_CHECK_FUNCS(getpid)
-AC_CHECK_FUNCS(sysctl)
-AC_CHECK_FUNCS(sysconf)
-AC_CHECK_FUNCS(getcwd)
-AC_CHECK_FUNCS(chmod)
-AC_CHECK_FUNCS(stat)
-AC_CHECK_FUNCS(fstat)
-AC_CHECK_FUNCS(erfc)
+AC_CHECK_FUNCS([ \
+  aligned_alloc  \
+  chmod          \
+  erfc           \
+  fmemopen       \
+  fstat          \
+  getcwd         \
+  getpid         \
+  mkstemp        \
+  msync          \
+  _mm_malloc     \
+  popen          \
+  posix_fadvise  \
+  posix_memalign \
+  putenv         \
+  stat           \
+  strcasecmp     \
+  strsep         \
+  sysconf        \
+  sysctl         \
+  times          \
+])
 
 AC_SEARCH_LIBS(ntohs,     socket)
 AC_SEARCH_LIBS(ntohl,     socket)

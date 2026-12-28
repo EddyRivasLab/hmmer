@@ -419,6 +419,7 @@
 1 exercise  rewind                !testsuite/i21-rewind.pl!             @@ !! %OUTFILES%
 1 exercise  hmmpgmd_shard_ga      !testsuite/i22-hmmpgmd-shard-ga.pl!   @@ !! %OUTFILES% 
 1 exercise  bad-fasta             !testsuite/i23-bad-fasta.sh!          @@ !! %OUTFILES% 
+1 exercise  chunked-input         !testsuite/i24-chunked-input.py!      @@ !! %OUTFILES% 
 1 exercise  brute-itest           @src/itest_brute@  
 1 exercise  hmmpress-itest        !src/hmmpress.itest.pl! @src/hmmpress@ %MINIFAM.HMM% %TMPPFX%
 
