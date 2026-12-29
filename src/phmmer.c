@@ -30,27 +30,12 @@
 #endif
 
 #include "hmmer.h"
-
-#ifdef HMMER_THREADS
-/* CHUNK_INPUT: on the chunked input path, the target db that the
- * worker threads share, and the earliest parse error that any of
- * them has found. Access it only while holding <mutex>.
- */
-typedef struct {
-  pthread_mutex_t  mutex;
-  ESL_SQFILE      *dbfp;                   // target db; workers take turns reading chunks from it
-  int64_t          chunksize;              // minimum chunk size, in bytes
-  int              stop;                   // TRUE: read no more chunks (at EOF, or after a parse error)
-  int              status;                 // eslOK, or the error status from parsing a chunk
-  off_t            offset;                 // offset of the chunk with the earliest error
-  char             errbuf[eslERRBUFSIZE];  // that chunk's error message
-} CHUNK_INPUT;
-#endif
+#include "p7_chunkinput.h"
 
 typedef struct {
 #ifdef HMMER_THREADS
   ESL_WORK_QUEUE   *queue;       // block path: queue of sequence blocks from the reader thread; NULL on the chunked path
-  CHUNK_INPUT      *chin;        // chunked path: the shared target db; NULL on the block path
+  P7_CHUNKINPUT    *chin;        // chunked path: the shared target db; NULL on the block path
   ESL_SQFILE_CHUNK *chu;         // chunked path: this worker's own chunk,
   ESL_SQFILE       *chunkfp;     //    chunk parser,
   ESL_SQ           *dbsq;        //    and target sequence
@@ -177,7 +162,7 @@ static int  serial_loop  (WORKER_INFO *info, ESL_SQFILE *dbfp, int n_targetseqs)
 #define BLOCK_SIZE 1000
 
 static int  thread_loop(ESL_THREADS *obj, ESL_WORK_QUEUE *queue, ESL_SQFILE *dbfp, int n_targetseqs);
-static int  chunk_loop (ESL_THREADS *obj, CHUNK_INPUT *chin);
+static int  chunk_loop (ESL_THREADS *obj, P7_CHUNKINPUT *chin);
 static void pipeline_thread(void *arg);
 static void pipeline_thread_chunks(WORKER_INFO *info);
 #endif 
@@ -435,8 +420,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
   ESL_SQ_BLOCK    *block    = NULL;
   ESL_THREADS     *threadObj= NULL;
   ESL_WORK_QUEUE  *queue    = NULL;
-  CHUNK_INPUT      chin;
-  int              use_chunks = FALSE;
+  P7_CHUNKINPUT   *chin     = NULL;
 #endif
 
   /* Initializations */
@@ -521,17 +505,14 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
    * --restrictdb_n), a reader thread parses blocks of sequences and
    * queues them for the workers.
    */
-  use_chunks = (ncpus > 0 && esl_sqfile_IsChunkable(dbfp) && cfg->n_targetseq == -1);
   if (ncpus > 0)
     {
       threadObj = esl_threads_Create(&pipeline_thread);
-      if (! use_chunks) queue = esl_workqueue_Create(ncpus * 2);
-    }
-  if (use_chunks)
-    {
-      if (pthread_mutex_init(&chin.mutex, NULL) != 0) p7_Fail("Failed to initialize mutex");
-      chin.dbfp      = dbfp;
-      chin.chunksize = esl_opt_GetInteger(go, "--chunk");
+      if (esl_sqfile_IsChunkable(dbfp) && cfg->n_targetseq == -1)
+        {
+          if ((chin = p7_chunkinput_Create(dbfp, esl_opt_GetInteger(go, "--chunk"))) == NULL) p7_Fail("Failed to create chunked input");
+        }
+      else queue = esl_workqueue_Create(ncpus * 2);
     }
 #endif
 
@@ -549,11 +530,11 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
       info[i].bg    = p7_bg_Clone(bg);
 #ifdef HMMER_THREADS
       info[i].queue   = queue;
-      info[i].chin    = (use_chunks ? &chin : NULL);
+      info[i].chin    = chin;
       info[i].chu     = NULL;
       info[i].chunkfp = NULL;
       info[i].dbsq    = NULL;
-      if (use_chunks)
+      if (chin)
         {
           if ((info[i].chu = esl_sqfile_CreateChunk())                 == NULL)  p7_Fail("Failed to allocate input chunk");
           if (esl_sqfile_CreateChunkParser(dbfp, &(info[i].chunkfp)) != eslOK) p7_Fail("Failed to create chunk parser");
@@ -563,7 +544,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
     }
 
 #ifdef HMMER_THREADS
-  if (! use_chunks)
+  if (queue)
     {
       for (i = 0; i < ncpus * 2; ++i)
         {
@@ -630,10 +611,11 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
       }
 
 #ifdef HMMER_THREADS
-      if (use_chunks)
+      if (chin)
         {
-          sstatus = chunk_loop(threadObj, &chin);
-          if (sstatus == eslEFORMAT) p7_Fail("Parse failed (sequence file %s):\n%s\n", dbfp->filename, chin.errbuf);
+          const char *errmsg;
+          sstatus = chunk_loop(threadObj, chin);
+          if (sstatus == eslEFORMAT) { p7_chunkinput_GetError(chin, &errmsg); p7_Fail("Parse failed (sequence file %s):\n%s\n", dbfp->filename, errmsg); }
         }
       else if (ncpus > 0) sstatus = thread_loop(threadObj, queue, dbfp, cfg->n_targetseq);
       else                sstatus = serial_loop(info, dbfp, cfg->n_targetseq);
@@ -740,7 +722,7 @@ serial_master(ESL_GETOPTS *go, struct cfg_s *cfg)
 	esl_sq_DestroyBlock(block);
       esl_workqueue_Destroy(queue);
     }
-  if (use_chunks) pthread_mutex_destroy(&chin.mutex);
+  p7_chunkinput_Destroy(chin);
   esl_threads_Destroy(threadObj);
 #endif
 
@@ -1615,26 +1597,25 @@ pipeline_thread(void *arg)
 /* chunk_loop()
  *
  * Search the target db on the chunked input path: the worker threads
- * take turns reading chunks from <chin->dbfp>, and parse and search
- * them in parallel (see pipeline_thread_chunks()). Wait for them all
- * to finish.
+ * take turns reading chunks from <chin>, and parse and search them
+ * in parallel (see pipeline_thread_chunks()). Wait for them all to
+ * finish.
  *
  * Returns <eslEOF> on success. If a worker found a parse error,
- * returns its status (<eslEFORMAT>), and <chin->errbuf> is the
- * message for the earliest one in the input.
+ * returns its status (<eslEFORMAT>); <p7_chunkinput_GetError()> gets
+ * the message for the earliest one in the input.
  */
 static int
-chunk_loop(ESL_THREADS *obj, CHUNK_INPUT *chin)
+chunk_loop(ESL_THREADS *obj, P7_CHUNKINPUT *chin)
 {
-  /* The workers wait for WaitForStart()'s go signal, so we don't need the mutex for this */
-  chin->stop      = FALSE;
-  chin->status    = eslOK;
-  chin->offset    = -1;
-  chin->errbuf[0] = '\0';
+  int status;
 
+  p7_chunkinput_Reuse(chin);   // workers aren't running yet, so this needs no lock
   esl_threads_WaitForStart(obj);
   esl_threads_WaitForFinish(obj);
-  return (chin->status == eslOK ? eslEOF : chin->status);
+
+  status = p7_chunkinput_GetError(chin, NULL);
+  return (status == eslOK ? eslEOF : status);
 }
 
 
@@ -1642,37 +1623,20 @@ chunk_loop(ESL_THREADS *obj, CHUNK_INPUT *chin)
  *
  * A worker thread on the chunked input path. Read the next chunk of
  * raw input from the shared target db, taking turns with the other
- * workers under the mutex; then parse it with our own chunk parser,
- * and search each sequence. Repeat until EOF.
+ * workers; then parse it with our own chunk parser, and search each
+ * sequence. Repeat until there are no more chunks.
  *
- * On a parse error, record it in <info->chin>, unless another worker
- * already recorded one from an earlier chunk; and tell all workers
- * to stop reading new chunks. Chunks are read in input order, so any
- * chunk before this one has already been read, and its worker will
- * finish parsing it; if it has an earlier error, that one replaces
- * ours. So the error that's reported in the end is the one a serial
- * read would find.
+ * On a parse error, record it, and stop at the end of this chunk.
+ * p7_chunkinput_SetError() keeps the earliest error in the input,
+ * and stops other workers from reading new chunks.
  */
 static void
 pipeline_thread_chunks(WORKER_INFO *info)
 {
-  CHUNK_INPUT *chin = info->chin;
-  int          rstatus;
-  int          status;
+  int status;
 
-  while (1)
+  while ((status = p7_chunkinput_Read(info->chin, info->chu)) == eslOK)
     {
-      if (pthread_mutex_lock(&chin->mutex) != 0) p7_Fail("Failed to lock mutex");
-      if (chin->stop) rstatus = eslEOF;
-      else {
-        rstatus = esl_sqfile_ReadChunk(chin->dbfp, chin->chunksize, info->chu);
-        if (rstatus == eslEOF) chin->stop = TRUE;
-      }
-      if (pthread_mutex_unlock(&chin->mutex) != 0) p7_Fail("Failed to unlock mutex");
-
-      if      (rstatus == eslEOF) break;
-      else if (rstatus != eslOK)  p7_Fail("Unexpected error %d reading sequence file %s", rstatus, chin->dbfp->filename);
-
       if (esl_sqfile_SetChunk(info->chunkfp, info->chu) != eslOK) p7_Fail("Failed to set chunk parser");
       while ((status = esl_sqfile_Read(info->chunkfp, info->dbsq)) == eslOK)
         {
@@ -1689,18 +1653,10 @@ pipeline_thread_chunks(WORKER_INFO *info)
       if (status != eslEOF)
         {
           esl_sq_Reuse(info->dbsq);  // it may hold part of the bad record
-
-          if (pthread_mutex_lock(&chin->mutex) != 0) p7_Fail("Failed to lock mutex");
-          if (chin->status == eslOK || info->chu->offset < chin->offset)
-            {
-              chin->status = status;
-              chin->offset = info->chu->offset;
-              strcpy(chin->errbuf, esl_sqfile_GetErrorBuf(info->chunkfp));   // both are eslERRBUFSIZE
-            }
-          chin->stop = TRUE;
-          if (pthread_mutex_unlock(&chin->mutex) != 0) p7_Fail("Failed to unlock mutex");
+          if (p7_chunkinput_SetError(info->chin, info->chu, status, esl_sqfile_GetErrorBuf(info->chunkfp)) != eslOK) p7_Fail("Failed to record parse error");
         }
     }
+  if (status != eslEOF) p7_Fail("Unexpected error %d reading sequence file %s", status, info->chin->dbfp->filename);
 }
 #endif   /* HMMER_THREADS */
 

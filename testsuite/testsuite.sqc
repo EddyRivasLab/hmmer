@@ -35,6 +35,7 @@
 1 exercise seqmodel           @src/seqmodel_utest@
 1 exercise p7_alidisplay      @src/p7_alidisplay_utest@
 1 exercise p7_bg              @src/p7_bg_utest@
+1 exercise p7_chunkinput      @src/p7_chunkinput_utest@
 1 exercise p7_domain          @src/p7_domain_utest@
 1 exercise p7_gmx             @src/p7_gmx_utest@
 1 exercise p7_hit             @src/p7_hit_utest@
