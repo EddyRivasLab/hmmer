@@ -974,8 +974,18 @@ serial_processor(ESL_SQFILE *dbfp, WORKER_INFO *info, ID_LENGTH_LIST *id_length_
   int       seq_id       = 0;
 
   status = esl_sqfile_ReadWindow(dbfp, 0, info->pli->block_length, dbsq);
-  while (status == eslOK && (n_targetseqs==-1 || seq_id < n_targetseqs) )
+  while ((status == eslOK || status == eslEOD) && (n_targetseqs==-1 || seq_id < n_targetseqs) )
     {
+      if (status == eslEOD)
+        { // no more left of this sequence (or it was an empty one) ... move along to the next sequence.
+          add_id_length(id_length_list, seq_id, dbsq->L);
+          info->pli->nseqs++;
+          esl_sq_Reuse(dbsq);
+          seq_id++;
+          status = esl_sqfile_ReadWindow(dbfp, 0, info->pli->block_length, dbsq);
+          continue;
+        }
+
       dbsq->idx = seq_id;
       p7_pli_NewSeq(info->pli, dbsq);
 
@@ -997,14 +1007,6 @@ serial_processor(ESL_SQFILE *dbfp, WORKER_INFO *info, ID_LENGTH_LIST *id_length_
         }
 
       status = esl_sqfile_ReadWindow(dbfp, info->om->max_length, info->pli->block_length, dbsq);
-      if (status == eslEOD)
-        { // no more left of this sequence ... move along to the next sequence.
-          add_id_length(id_length_list, dbsq->idx, dbsq->L);
-          info->pli->nseqs++;
-          esl_sq_Reuse(dbsq);
-          seq_id++;
-          status = esl_sqfile_ReadWindow(dbfp, 0, info->pli->block_length, dbsq);
-        }
     }
   if      (status == eslEFORMAT) p7_Fail("Format parsing error in target sequence file\n%s",       esl_sqfile_GetErrorBuf(dbfp));
   if      (status == eslEINVAL)  p7_Fail("Invalid sequence character in target sequence file\n%s", esl_sqfile_GetErrorBuf(dbfp));
